@@ -1,0 +1,53 @@
+{
+  "name": "lodestar",
+  "productName": "Lodestar",
+  "version": "1.0.0",
+  "description": "Desktop browser that always opens one configured website",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist": "npm run dist:mac && npm run dist:win"
+  },
+  "build": {
+    "appId": "io.github.chaosmin.lodestar",
+    "files": [
+      "src/**/*"
+    ],
+    "electronLanguages": [
+      "zh_CN",
+      "zh-CN",
+      "en",
+      "en-US"
+    ],
+    "mac": {
+      "target": "zip",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "网页请求使用摄像头",
+        "NSMicrophoneUsageDescription": "网页请求使用麦克风"
+      },
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-win-${arch}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chaosmin/Lodestar.git"
+  }
+}

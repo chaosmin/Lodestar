@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src http: https: data:">
+  <title>Lodestar</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="toolbar" hidden>
+    <div id="tab-strip">
+      <div id="tabs" role="tablist"></div>
+      <button id="new-tab" title="新建标签页" aria-label="新建标签页">+</button>
+    </div>
+    <form id="nav">
+      <button type="button" id="back" title="后退" aria-label="后退">←</button>
+      <button type="button" id="forward" title="前进" aria-label="前进">→</button>
+      <button type="button" id="reload" title="重新加载" aria-label="重新加载">↻</button>
+      <button type="button" id="home" title="主页" aria-label="主页">⌂</button>
+      <input id="address" aria-label="地址栏" spellcheck="false" autocomplete="off">
+    </form>
+  </header>
+
+  <main id="error" hidden>
+    <h1>无法打开此网页</h1>
+    <p id="error-url"></p>
+    <p id="error-detail"></p>
+    <button id="retry" class="primary">重试</button>
+  </main>
+
+  <main id="setup" hidden>
+    <h1>设置网址</h1>
+    <p>以后每次打开应用都会直接进入这个网址。</p>
+    <form id="setup-form">
+      <input id="setup-url" aria-label="网址" placeholder="https://example.com" spellcheck="false" autocomplete="off">
+      <button class="primary">保存并打开</button>
+    </form>
+    <p id="setup-error" role="alert"></p>
+    <p class="hint">网址保存在 <code id="config-path"></code><br>删除该文件即可重置应用。</p>
+  </main>
+  <script src="ui.js"></script>
+</body>
+</html>

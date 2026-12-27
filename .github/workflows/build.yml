@@ -1,0 +1,85 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac-arm64
+            os: macos-latest
+            flags: --mac --arm64
+            app: dist/mac-arm64/Lodestar.app/Contents/MacOS/Lodestar
+            shipped: dist/mac-arm64/Lodestar.app/Contents/MacOS/Lodestar
+            shipped-dir: dist/mac-arm64
+          - name: mac-x64
+            os: macos-15-intel
+            flags: --mac --x64
+            app: dist/mac/Lodestar.app/Contents/MacOS/Lodestar
+            shipped: dist/mac/Lodestar.app/Contents/MacOS/Lodestar
+            shipped-dir: dist/mac
+          - name: win-x64
+            os: windows-latest
+            flags: --win --x64
+            app: dist/win-unpacked/Lodestar.exe
+            shipped: dist/Lodestar-*-win-x64.exe
+            shipped-dir: dist
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check that the tag matches package.json
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npx install-electron
+      - name: Package
+        run: npx electron-builder ${{ matrix.flags }} --publish never
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Test the packaged app
+        run: SHIPPED_EXE=$(echo ${{ matrix.shipped }}) npm test
+        env:
+          APP_EXE: ${{ matrix.app }}
+          SHIPPED_DIR: ${{ matrix.shipped-dir }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/Lodestar-*-mac-*.zip
+            dist/Lodestar-*-win-*.exe
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Create the release
+        run: gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --generate-notes --title "Lodestar $GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
