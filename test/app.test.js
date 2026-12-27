@@ -111,6 +111,8 @@ test('tabs, reload, navigation and errors', async (t) => {
   await equal(tabs, ['page /'], 'initial tab');
   assert.ok([...agents].every((agent) => !/electron|lodestar/i.test(agent)), [...agents].join());
 
+  // While the page is loading, the button means "stop".
+  await until(async () => (await ui.textContent('#reload')) === '↻', 'initial load finished');
   const before = hits['/'];
   await ui.click('#reload');
   await until(() => hits['/'] === before + 1, 'toolbar reload');
@@ -137,7 +139,9 @@ test('tabs, reload, navigation and errors', async (t) => {
 
   // Sized popups are separate windows, not tabs.
   await inTab(["window.open('/popup', '', 'width=300,height=300'); 0", '/blank']);
-  await until(() => hits['/popup'], 'popup');
+  // The request arrives before the popup has a URL, so wait for the loaded page.
+  await until(() => app.evaluate(({ webContents }) =>
+    webContents.getAllWebContents().some((c) => c.getTitle() === 'page /popup')), 'popup');
   assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 2);
   assert.equal((await tabs()).length, 3);
   await inTab(['window.close()', '/popup']);
