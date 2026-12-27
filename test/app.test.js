@@ -111,20 +111,30 @@ test('tabs, reload, navigation and errors', async (t) => {
   await equal(tabs, ['page /'], 'initial tab');
   assert.ok([...agents].every((agent) => !/electron|lodestar/i.test(agent)), [...agents].join());
 
-  // While the page is loading, the button means "stop".
-  await until(async () => (await ui.textContent('#reload')) === '↻', 'initial load finished');
-  const before = hits['/'];
-  await ui.click('#reload');
-  await until(() => hits['/'] === before + 1, 'toolbar reload');
-  await until(async () => (await ui.textContent('#reload')) === '↻', 'reload finished');
-  await menu('重新加载');
-  await until(() => hits['/'] === before + 2, 'menu reload');
+  // One tab: no strip, and the page fills the window.
+  const pageTop = () => app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].contentView.children
+      .filter((v) => v.webContents && v.getVisible() && v.webContents.getURL().startsWith('http'))
+      .map((v) => v.getBounds().y));
+  const loaded = () => until(async () => (await ui.locator('.spinner').count()) === 0, 'loading finished');
+  assert.equal(await ui.locator('#tab-strip').isVisible(), false);
+  assert.deepEqual(await pageTop(), [0]);
 
-  await ui.click('#new-tab');
+  await loaded();
+  const before = hits['/'];
+  await menu('重新加载');
+  await until(() => hits['/'] === before + 1, 'menu reload');
+  await loaded();
+
+  await menu('新建标签页');
   await equal(tabs, ['page /', 'page /'], 'new tab');
-  await ui.fill('#address', `${site}/two`);
-  await ui.press('#address', 'Enter');
-  await equal(tabs, ['page /', 'page /two'], 'address bar');
+  await ui.locator('#tab-strip').waitFor();
+  assert.deepEqual(await pageTop(), [38]);
+  await app.evaluate(({ BrowserWindow }, url) => {
+    BrowserWindow.getAllWindows()[0].contentView.children
+      .find((v) => v.webContents && v.getVisible() && v.webContents.getURL().startsWith('http')).webContents.loadURL(url).catch(() => {});
+  }, `${site}/two`);
+  await equal(tabs, ['page /', 'page /two'], 'navigation');
 
   await inTab(["document.getElementById('blank').click()", '/two']);
   await equal(tabs, ['page /', 'page /two', 'page /blank'], 'target=_blank');
@@ -157,15 +167,24 @@ test('tabs, reload, navigation and errors', async (t) => {
   await equal(tabs, ['page /', 'page /blank'], 'closed tab');
   await menu('重新打开关闭的标签页');
   await equal(active, 'page /two', 'reopened tab');
-  await until(async () => (await ui.textContent('#reload')) === '↻', 'reopen finished');
+  await loaded();
 
-  await ui.fill('#address', 'http://127.0.0.1:1/');
-  await ui.press('#address', 'Enter');
+  await app.evaluate(({ BrowserWindow }, url) => {
+    BrowserWindow.getAllWindows()[0].contentView.children
+      .find((v) => v.webContents && v.getVisible() && v.webContents.getURL().startsWith('http')).webContents.loadURL(url).catch(() => {});
+  }, 'http://127.0.0.1:1/');
   await ui.locator('#error').waitFor();
   assert.deepEqual(await visible(), []);
-  await ui.click('#back');
+  await menu('后退');
   await equal(active, 'page /two', 'back from error');
   assert.equal(await ui.locator('#error').isVisible(), false);
+
+  // Back to one tab: the strip goes away again.
+  await ui.locator('.tab[aria-selected=false] .close').first().click();
+  await equal(async () => (await tabs()).length, 2, 'two tabs left');
+  await ui.locator('.tab[aria-selected=false] .close').first().click();
+  await ui.locator('#tab-strip').waitFor({ state: 'hidden' });
+  assert.deepEqual(await pageTop(), [0]);
 
   const closed = app.waitForEvent('close');
   await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].close(); }).catch(() => {});

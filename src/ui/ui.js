@@ -1,7 +1,6 @@
 const $ = (id) => document.getElementById(id);
-const { action, onState, onFocusAddress } = window.browser;
+const { action, onState } = window.browser;
 let state = { tabs: [] };
-let shownTab = null;
 
 function renderTab(tab) {
   const element = document.createElement('div');
@@ -52,47 +51,19 @@ onState((next) => {
 
   const firstSetup = state.setup && $('setup').hidden;
   $('setup').hidden = !state.setup;
-  $('toolbar').hidden = state.setup;
+  $('tab-strip').hidden = state.tabs.length < 2;
   $('config-path').textContent = state.configPath;
   if (firstSetup) $('setup-url').focus();
 
   if (tabsChanged) $('tabs').replaceChildren(...state.tabs.map(renderTab));
-  $('back').disabled = !state.canGoBack;
-  $('forward').disabled = !state.canGoForward;
-  $('reload').textContent = active?.loading ? '✕' : '↻';
-  $('reload').title = active?.loading ? '停止加载' : '重新加载';
-
-  // Do not overwrite what the user is typing, unless they switched tabs.
-  if (document.activeElement !== $('address') || shownTab !== state.activeId) {
-    $('address').value = active?.url ?? '';
-    $('address').classList.remove('invalid');
-  }
-  shownTab = state.activeId;
 
   $('error').hidden = !active?.error;
   $('error-url').textContent = active?.url ?? '';
   $('error-detail').textContent = active?.error ?? '';
 });
 
-onFocusAddress(() => {
-  $('address').focus();
-  $('address').select();
-});
-
-for (const name of ['new-tab', 'back', 'forward', 'home']) $(name).onclick = () => action(name);
-$('reload').onclick = () => {
-  action(state.tabs.find((tab) => tab.id === state.activeId)?.loading ? 'stop' : 'reload');
-};
+$('new-tab').onclick = () => action('new-tab');
 $('retry').onclick = () => action('reload');
-
-$('address').onfocus = () => $('address').select();
-$('address').oninput = () => $('address').classList.remove('invalid');
-$('nav').onsubmit = async (event) => {
-  event.preventDefault();
-  const ok = await action('navigate', $('address').value);
-  $('address').classList.toggle('invalid', !ok);
-  if (ok) $('address').blur();
-};
 
 $('setup-form').onsubmit = async (event) => {
   event.preventDefault();

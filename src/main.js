@@ -3,7 +3,7 @@ const path = require('node:path');
 const { CONFIG_NAME, resolveConfigDir, normalizeUrl, loadConfig, saveConfig } = require('./config');
 
 const isMac = process.platform === 'darwin';
-const TOOLBAR_HEIGHT = 80; // keep in sync with --toolbar-height in ui/style.css
+const TAB_STRIP_HEIGHT = 38; // keep in sync with --tab-strip-height in ui/style.css
 const ERR_ABORTED = -3;
 
 const configDir = resolveConfigDir({
@@ -40,10 +40,11 @@ const activeTab = () => tabs.find((tab) => tab.id === activeId);
 function layout() {
   if (!win || win.isDestroyed()) return;
   const { width, height } = win.getContentBounds();
-  const top = htmlFullScreen ? 0 : TOOLBAR_HEIGHT;
+  // A single tab fills the window; the strip only appears once there are several.
+  const top = htmlFullScreen || tabs.length < 2 ? 0 : TAB_STRIP_HEIGHT;
   for (const tab of tabs) {
     tab.view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) });
-    // Errors are drawn by the toolbar page, underneath the tab view.
+    // Errors are drawn by the window's own page, underneath the tab view.
     tab.view.setVisible(tab.id === activeId && !tab.error);
   }
 }
@@ -51,14 +52,11 @@ function layout() {
 function pushState() {
   if (!win || win.isDestroyed()) return;
   const tab = activeTab();
-  const history = tab?.view.webContents.navigationHistory;
   win.setTitle(tab?.title || app.getName());
   win.webContents.send('state', {
     setup: !config.url,
     configPath,
     activeId,
-    canGoBack: history?.canGoBack() ?? false,
-    canGoForward: history?.canGoForward() ?? false,
     tabs: tabs.map(({ id, title, url, favicon, loading, error }) => ({ id, title, url, favicon, loading, error })),
   });
 }
@@ -339,10 +337,6 @@ function buildMenu() {
         item('主页', 'CmdOrCtrl+Shift+H', goHome),
         item('后退', isMac ? 'Cmd+[' : 'Alt+Left', () => targetContents()?.navigationHistory.goBack()),
         item('前进', isMac ? 'Cmd+]' : 'Alt+Right', () => targetContents()?.navigationHistory.goForward()),
-        item('定位到地址栏', 'CmdOrCtrl+L', () => {
-          win?.webContents.focus();
-          win?.webContents.send('focus-address');
-        }),
         { type: 'separator' },
         item('放大', 'CmdOrCtrl+Plus', () => zoom(0.5)),
         item('放大', 'CmdOrCtrl+=', () => zoom(0.5), hidden),
@@ -372,26 +366,14 @@ function goHome() {
   activeTab()?.view.webContents.loadURL(config.url).catch(() => {});
 }
 
-// ---------- toolbar and setup page ----------
+// ---------- tab strip and setup page ----------
 
 const actions = {
   ready: pushState,
   'new-tab': newTab,
   'activate-tab': (id) => activateTab(id),
   'close-tab': (id) => closeTab(tabs.find((tab) => tab.id === id)),
-  back: () => activeTab()?.view.webContents.navigationHistory.goBack(),
-  forward: () => activeTab()?.view.webContents.navigationHistory.goForward(),
   reload: () => activeTab()?.view.webContents.reload(),
-  stop: () => activeTab()?.view.webContents.stop(),
-  home: goHome,
-  navigate: (input) => {
-    const url = normalizeUrl(input);
-    const contents = activeTab()?.view.webContents;
-    if (!url || !contents) return false;
-    contents.loadURL(url).catch(() => {});
-    contents.focus();
-    return true;
-  },
   setup: (input) => {
     if (config.url) return null;
     const url = normalizeUrl(input);
@@ -446,7 +428,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('action', (event, name, arg) => {
       if (event.sender !== win?.webContents || !Object.hasOwn(actions, name)) return undefined;
       const result = actions[name](arg);
-      return ['navigate', 'setup'].includes(name) ? result : undefined;
+      return name === 'setup' ? result : undefined;
     });
     setupPermissions();
     buildMenu();

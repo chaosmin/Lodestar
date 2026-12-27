@@ -3,6 +3,7 @@
 一个只为某个网址服务的桌面浏览器，支持 Windows 和 macOS。
 
 - 第一次打开时输入网址，之后每次打开都直接进入该网址。
+- 界面只显示网页本身；打开第二个标签页后才显示标签栏。
 - 网址保存在应用同级目录的 `site-config.json`。
   - macOS：与 `Lodestar.app` 同一文件夹
   - Windows：与 `.exe` 同一文件夹
@@ -29,7 +30,7 @@ macOS 使用 `Cmd`，Windows 使用 `Ctrl`。
 | 重新打开关闭的标签页 | `Shift+T` |
 | 切换标签页 | `Ctrl+Tab`、`Ctrl+Shift+Tab`、`1`–`9` |
 | 重新加载 / 强制重新加载 | `R`（或 `F5`）/ `Shift+R` |
-| 定位到地址栏 | `L` |
+| 后退 / 前进 | macOS：`[` / `]`；Windows：`Alt+←` / `Alt+→` |
 | 主页 | `Shift+H` |
 | 放大 / 缩小 / 实际大小 | `+` / `-` / `0` |
 
